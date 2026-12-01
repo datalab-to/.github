@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question in the Datalab Slack community
+    url: https://www.datalab.to/community?utm_source=gh-issues&utm_medium=issue-template
+    about: Questions, setup help and discussion. Please don't open an issue for these.
+  - name: Datalab documentation
+    url: https://docs.datalab.to
+    about: Guides and API reference for the Datalab API and SDK.
+  - name: Datalab customer support
+    url: https://www.datalab.to/contact?utm_source=gh-issues&utm_medium=issue-template
+    about: For paying customers, and for commercial licensing or on-prem questions.

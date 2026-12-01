@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://www.datalab.to/?utm_source=gh-org">Website</a> ·
-  <a href="https://documentation.datalab.to">Docs</a> ·
+  <a href="https://docs.datalab.to">Docs</a> ·
   <a href="https://www.datalab.to/benchmarks?utm_source=gh-org">Benchmarks</a> ·
   <a href="https://x.com/datalabto">X</a> ·
   <a href="https://www.linkedin.com/company/106354891">LinkedIn</a>
