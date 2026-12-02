@@ -57,8 +57,8 @@ body:
     id: backend-version
     attributes:
       label: Backend version
-      description: For example `pip show vllm`, or the llama.cpp build number. Write "n/a" if not applicable.
-      placeholder: vllm 0.11.0
+      description: For example `pip show vllm`, or the llama.cpp build number. For transformers, also give the torch version. Write "n/a" if not applicable.
+      placeholder: transformers 5.2.0, torch 2.9.1
     validations:
       required: true
 
