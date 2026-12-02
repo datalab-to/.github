@@ -1,5 +1,6 @@
 name: Bug report
 description: Something crashed, errored, or produced wrong output.
+type: Bug
 labels: [bug]
 body:
   - type: markdown
@@ -83,7 +84,7 @@ body:
     id: input
     attributes:
       label: Sample input
-      description: Attach the file that triggers the bug (drag it here), or link to it. If you can't share it, describe it and say whether a public file shows the same problem.
+      description: Attach the file that triggers the bug (drag it here), or link to it. Use a public or made-up file that shows the problem; don't upload confidential documents.
     validations:
       required: true
 
@@ -91,7 +92,7 @@ body:
     id: output
     attributes:
       label: Raw output
-      description: The full error and stack trace, or the raw output (Markdown, HTML, JSON) the tool produced. Paste it unedited.
+      description: The full error and stack trace, or the raw output (Markdown, HTML, JSON) the tool produced. Paste it unedited, except remove API keys, tokens and anything confidential.
       render: text
     validations:
       required: true

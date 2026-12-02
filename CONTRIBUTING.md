@@ -19,8 +19,8 @@ Thanks for helping. This guide applies to every public repository in the
 3. Add or update tests where practical, and describe how you tested in the PR.
 4. Don't bump the version unless a maintainer asks; maintainers usually do that when they release.
 
-GPU tests run on our own runners, so they don't run automatically on pull requests from forks. A
-maintainer starts them after reviewing the change.
+Some tests need a GPU and run on our own runners, so they don't run automatically on pull requests
+from forks. Maintainers run them before merging.
 
 ### Contributor License Agreement
 
@@ -30,7 +30,7 @@ with the sentence it gives you to sign. We can't merge the PR until you've signe
 
 ## Changelog
 
-Each repository keeps a `CHANGELOG.md` at its root, in this format:
+Repositories that publish releases keep a `CHANGELOG.md` at their root, in this format:
 
 ```markdown
 # Changelog
