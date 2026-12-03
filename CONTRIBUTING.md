@@ -12,6 +12,20 @@ Thanks for helping. This guide applies to every public repository in the
 - **Larger changes:** open an issue or ask in Slack before writing a lot of code, so we can agree
   on the approach.
 
+### Filing from the command line or an agent
+
+`gh issue create` and the API skip the issue forms. Pass `--title` and `--body`, and write the body
+with the same `###` headings the form produces, in this order, so the issue reads like one filed
+from the web:
+
+- **Bug:** What kind of bug is it?, What happened?, Package and version, Inference backend, Backend
+  version, Hardware and OS, Command or code, Sample input, Raw output, Anything else?
+- **Feature request:** What problem are you trying to solve?, What would you like to happen?,
+  Alternatives and workarounds, Anything else?
+
+Put commands and output in code blocks, and remove API keys and anything confidential. Maintainers
+also add `--label bug` or `--label enhancement`, which the forms would apply.
+
 ## Pull requests
 
 1. Fork the repository and branch from the default branch.
