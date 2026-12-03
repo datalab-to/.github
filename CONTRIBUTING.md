@@ -1,0 +1,62 @@
+# Contributing to Datalab open source
+
+Thanks for helping. This guide applies to every public repository in the
+[datalab-to](https://github.com/datalab-to) organization unless the repository has its own
+`CONTRIBUTING.md`.
+
+## Before you start
+
+- **Questions** go to the [Datalab Slack community](https://www.datalab.to/community?utm_source=gh-issues&utm_medium=contributing), not to issues.
+- **Bugs:** search the open issues first, then open one with the bug report form. A bug we can
+  reproduce, with a sample file and the raw output, gets fixed much faster.
+- **Larger changes:** open an issue or ask in Slack before writing a lot of code, so we can agree
+  on the approach.
+
+## Pull requests
+
+1. Fork the repository and branch from the default branch.
+2. Keep each PR to one change. Follow the repository's README for setup, tests and linting.
+3. Add or update tests where practical, and describe how you tested in the PR.
+4. Don't bump the version unless a maintainer asks; maintainers usually do that when they release.
+
+Some tests need a GPU and run on our own runners, so they don't run automatically on pull requests
+from forks. Maintainers run them before merging.
+
+### Contributor License Agreement
+
+Some repositories, such as marker and surya, ask contributors to sign a Contributor License
+Agreement (CLA). On your first pull request, a bot comments with a link to the agreement. Reply
+with the sentence it gives you to sign. We can't merge the PR until you've signed.
+
+## Changelog
+
+Repositories that publish releases keep a `CHANGELOG.md` at their root, in this format:
+
+```markdown
+# Changelog
+
+## 1.4.0
+
+New:
+
+- `convert` accepts a folder and processes every file in it.
+
+Fixed:
+
+- Tables that span two pages are no longer split in two.
+```
+
+- Newest release first, one `## <version>` section per release.
+- Entries are grouped under short headings such as "New:", "Changed:" and "Fixed:". Use
+  "Breaking:" for anything that needs users to change their code, config or install.
+- Write for users, not as commit messages: say what changed and what they need to do.
+- The section is written in the pull request that bumps the version.
+- The release's GitHub notes are copied from that section.
+
+## Code of conduct
+
+Everyone taking part follows our [Code of Conduct](https://github.com/datalab-to/.github/blob/main/CODE_OF_CONDUCT.md).
+
+## Security
+
+Don't report vulnerabilities in public issues. See [SECURITY.md](https://github.com/datalab-to/.github/blob/main/SECURITY.md).
