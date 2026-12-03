@@ -38,8 +38,7 @@ from forks. Maintainers run them before merging.
 
 ### License
 
-Contributions are accepted under the repository's license (Apache 2.0 for the code). There's
-nothing to sign.
+Contributions are accepted under the repository's license.
 
 ## Changelog
 
