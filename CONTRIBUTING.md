@@ -36,11 +36,9 @@ also add `--label bug` or `--label enhancement`, which the forms would apply.
 Some tests need a GPU and run on our own runners, so they don't run automatically on pull requests
 from forks. Maintainers run them before merging.
 
-### Contributor License Agreement
+### License
 
-Some repositories, such as marker and surya, ask contributors to sign a Contributor License
-Agreement (CLA). On your first pull request, a bot comments with a link to the agreement. Reply
-with the sentence it gives you to sign. We can't merge the PR until you've signed.
+Contributions are accepted under the repository's license.
 
 ## Changelog
 
