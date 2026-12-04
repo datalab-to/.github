@@ -1,15 +1,15 @@
-# GPU tests on our self-hosted t4_gpu runner. Outside code never reaches it unreviewed:
-#   - every push to $default-branch runs them;
-#   - for a pull request, someone with write access starts them after reviewing the code:
+# GPU tests on our self-hosted t4_gpu runner. Every GPU job runs from this file as it is on
+# $default-branch: the org limits the runner group to that copy, so a pull request can't change what
+# runs on the GPU machine.
+#   - A push to $default-branch runs them.
+#   - A pull request from a branch in this repo (only people with write access can push one)
+#     starts them automatically: its `dispatch` job starts this file on $default-branch for the PR's
+#     head commit.
+#   - A fork's pull request skips them. Someone with write access starts them after reviewing it:
 #       gh workflow run gpu.yml -f pr=<number> -f sha=<full head commit you reviewed>
 #     or Actions > GPU tests > Run workflow, on $default-branch.
-# GitHub lets only people with write access start a manual run, and a run started on
-# $default-branch uses this file as it is there, so a pull request can't change what runs here.
-# The run refuses a commit that isn't the PR's current head, tests exactly that commit, and posts
-# a `gpu-tests` status on it.
-# Ask an org owner to add this file, at refs/heads/$default-branch, to the runner group's selected
-# workflows: the group should accept no other file, so a workflow that a pull request adds can't
-# use the runner either.
+# A started run refuses a commit that isn't the PR's current head, tests exactly that commit, and
+# posts a `gpu-tests` status on it.
 #
 # This file is yours: change the runner label, environment and test jobs. Keep the `target` and
 # `report` jobs as they are; they decide which commit runs on the GPU machine.
@@ -18,6 +18,16 @@ name: GPU tests
 on:
   push:
     branches: [$default-branch]
+  pull_request:
+    # Skip pull requests that change only these files. Pushes to the default branch still run
+    # everything. Remove this if gpu-tests becomes a required check: a skipped check leaves the
+    # pull request waiting.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
   workflow_dispatch:
     inputs:
       pr:
@@ -30,15 +40,34 @@ on:
 permissions: {}
 
 concurrency:
-  group: gpu-${{ inputs.pr || github.sha }}
-  cancel-in-progress: false
+  group: gpu-${{ github.event_name }}-${{ inputs.pr || github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
   # Settings for your GPU tests, for example the vllm dtype for a T4.
   VLLM_DTYPE: float16
 
 jobs:
+  # Runs on GitHub's machines, so the runner group's limit doesn't apply. A fork's pull request
+  # skips it, and its read-only token couldn't start a run anyway.
+  dispatch:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh workflow run gpu.yml --ref "$DEFAULT_BRANCH" -f pr="$PR" -f sha="$SHA"
+
   target:
+    # Every GPU job needs this one.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
