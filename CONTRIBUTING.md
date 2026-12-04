@@ -47,7 +47,7 @@ Repositories that publish releases keep a `CHANGELOG.md` at their root, in this 
 ```markdown
 # Changelog
 
-## 1.4.0
+## 1.4.0 - 2026-11-27
 
 New:
 
@@ -58,7 +58,9 @@ Fixed:
 - Tables that span two pages are no longer split in two.
 ```
 
-- Newest release first, one `## <version>` section per release.
+- Newest release first, one `## <version> - <date>` section per release. The date is the day the
+  release ships, as `YYYY-MM-DD`. [Keep a Changelog](https://keepachangelog.com)'s bracketed form,
+  `## [1.4.0] - 2026-11-27` with compare links at the end of the file, is fine too.
 - Entries are grouped under short headings such as "New:", "Changed:" and "Fixed:". Use
   "Breaking:" for anything that needs users to change their code, config or install.
 - Write for users, not as commit messages: say what changed and what they need to do.
