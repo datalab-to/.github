@@ -4,8 +4,8 @@
 # A release is a version with no tag yet. The version comes from the `version` input, or
 # pyproject.toml's [project] or [tool.poetry] table.
 # Its notes are the matching section of CHANGELOG.md: `## <version>`, `## <version> - <date>`
-# or Keep a Changelog's `## [<version>] - <date>`. A release without a section, or with one that
-# holds only link definitions, fails here before anything is published.
+# or Keep a Changelog's `## [<version>] - <date>`, with wrapped lines joined. A release without a
+# section, or with one that holds only link definitions, fails here before anything is published.
 #
 # Callers publish the package themselves (so PyPI trusted publishing sees the repo's own
 # workflow), then call release-finish.yml to create the tag and the GitHub release.
@@ -68,6 +68,57 @@ jobs:
           python3 - <<'PY'
           import os, re, subprocess, sys, tomllib, uuid
 
+          # GitHub release notes keep single line breaks, so a changelog wrapped at 100 columns
+          # would show each wrapped line as its own line. Join the lines of each paragraph and
+          # list item. Leave code (fenced, or indented 4 spaces after a blank line outside a list),
+          # tables, blank lines, lines that start a block (list item, heading, quote, HTML, link
+          # definition), heading underlines and rules, and Markdown hard breaks.
+          LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+          HEADING = re.compile(r"^\s{0,3}#{1,6}(?:\s|$)")
+          HTML = re.compile(r"^\s*<(?![A-Za-z][A-Za-z0-9+.-]*:)[A-Za-z/!]")  # not an <https://...> link
+          LINK_DEF = re.compile(r"^ {0,3}\[[^\]]+\]:")
+          FENCE = re.compile(r"^\s*(```|~~~)")
+          RULE = re.compile(r"^\s*(?=.*[-=*_])[-=*_|:\s]+$")  # underline, rule or table separator
+          BLOCK = (LIST_ITEM, HEADING, HTML, LINK_DEF, FENCE, RULE, re.compile(r"^\s*[>|]"))
+
+          def unwrap(text):
+              out, fence, code, table, in_list = [], False, False, False, False
+              for line in text.split("\n"):
+                  prev = out[-1] if out else ""
+                  blank = not line.strip()
+                  indent = len(line) - len(line.lstrip(" "))
+                  if FENCE.match(line):
+                      fence = not fence
+                  elif fence:
+                      pass
+                  elif code and (blank or indent >= 4):
+                      pass
+                  elif not blank and indent >= 4 and not prev.strip() and not in_list:
+                      code = True
+                  elif table and not blank:
+                      pass
+                  else:
+                      after_code, code = code, False
+                      table = table and not blank
+                      if RULE.match(line) and "|" in line and "|" in prev:
+                          table = True
+                      if LIST_ITEM.match(line):
+                          in_list = True
+                      elif not blank and indent == 0:
+                          in_list = False
+                      if (
+                          not blank
+                          and not after_code
+                          and prev.strip()
+                          and not any(p.match(line) for p in BLOCK)
+                          and not any(p.match(prev) for p in BLOCK if p is not LIST_ITEM)
+                          and not prev.endswith(("  ", "\\"))
+                      ):
+                          out[-1] = prev.rstrip() + " " + line.strip()
+                          continue
+                  out.append(line)
+              return "\n".join(out)
+
           # A manual run can pick any branch; only merged code is released.
           default = os.environ["DEFAULT_BRANCH"]
           if os.environ["REF"] != f"refs/heads/{default}":
@@ -121,6 +172,7 @@ jobs:
               link_def = re.compile(r"""^ {0,3}\[[^\]]+\]:[ \t]*\S+(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""", re.M)
               if not link_def.sub("", notes).strip():
                   sys.exit(f"::error file={path}::The '## {version}' section in {path} is empty.")
+              notes = unwrap(notes)
 
           print(f"{'Releasing' if release else 'Already tagged, nothing to release:'} {tag}")
           delimiter = f"EOF_{uuid.uuid4().hex}"
