@@ -70,35 +70,53 @@ jobs:
 
           # GitHub release notes keep single line breaks, so a changelog wrapped at 100 columns
           # would show each wrapped line as its own line. Join the lines of each paragraph and
-          # list item; leave fenced code, blank lines, lines that start a block (list item,
-          # heading, quote, table, HTML, link definition) and Markdown hard breaks (two spaces or
-          # a backslash).
-          BLOCK_START = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\||```|~~~|<)")
+          # list item. Leave code (fenced, or indented 4 spaces after a blank line outside a list),
+          # tables, blank lines, lines that start a block (list item, heading, quote, HTML, link
+          # definition), heading underlines and rules, and Markdown hard breaks.
+          LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+          HEADING = re.compile(r"^\s{0,3}#{1,6}(?:\s|$)")
+          HTML = re.compile(r"^\s*<(?![A-Za-z][A-Za-z0-9+.-]*:)[A-Za-z/!]")  # not an <https://...> link
           LINK_DEF = re.compile(r"^ {0,3}\[[^\]]+\]:")
           FENCE = re.compile(r"^\s*(```|~~~)")
+          RULE = re.compile(r"^\s*(?=.*[-=*_])[-=*_|:\s]+$")  # underline, rule or table separator
+          BLOCK = (LIST_ITEM, HEADING, HTML, LINK_DEF, FENCE, RULE, re.compile(r"^\s*[>|]"))
 
           def unwrap(text):
-              out, in_fence = [], False
+              out, fence, code, table, in_list = [], False, False, False, False
               for line in text.split("\n"):
-                  if FENCE.match(line):
-                      in_fence = not in_fence
-                      out.append(line)
-                      continue
                   prev = out[-1] if out else ""
-                  if (
-                      not in_fence
-                      and line.strip()
-                      and prev.strip()
-                      and not BLOCK_START.match(line)
-                      and not LINK_DEF.match(line)
-                      and not LINK_DEF.match(prev)
-                      and not FENCE.match(prev)
-                      and not prev.endswith(("  ", "\\"))
-                      and not prev.lstrip().startswith(("#", "|", "<"))
-                  ):
-                      out[-1] = prev.rstrip() + " " + line.strip()
+                  blank = not line.strip()
+                  indent = len(line) - len(line.lstrip(" "))
+                  if FENCE.match(line):
+                      fence = not fence
+                  elif fence:
+                      pass
+                  elif code and (blank or indent >= 4):
+                      pass
+                  elif not blank and indent >= 4 and not prev.strip() and not in_list:
+                      code = True
+                  elif table and not blank:
+                      pass
                   else:
-                      out.append(line)
+                      after_code, code = code, False
+                      table = table and not blank
+                      if RULE.match(line) and "|" in line and "|" in prev:
+                          table = True
+                      if LIST_ITEM.match(line):
+                          in_list = True
+                      elif not blank and indent == 0:
+                          in_list = False
+                      if (
+                          not blank
+                          and not after_code
+                          and prev.strip()
+                          and not any(p.match(line) for p in BLOCK)
+                          and not any(p.match(prev) for p in BLOCK if p is not LIST_ITEM)
+                          and not prev.endswith(("  ", "\\"))
+                      ):
+                          out[-1] = prev.rstrip() + " " + line.strip()
+                          continue
+                  out.append(line)
               return "\n".join(out)
 
           # A manual run can pick any branch; only merged code is released.
