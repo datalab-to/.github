@@ -1,0 +1,7 @@
+{
+  "name": "Changelog check",
+  "description": "Fails a pull request that changes the version in pyproject.toml without a CHANGELOG.md section for it.",
+  "iconName": "octicon checklist",
+  "categories": ["Python"],
+  "filePatterns": ["pyproject.toml$"]
+}
