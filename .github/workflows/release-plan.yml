@@ -1,0 +1,127 @@
+# Decides whether a push to the default branch is a release, and reads its notes.
+#
+# Runs only on the default branch: a manual run on any other branch fails.
+# A release is a version with no tag yet. The version comes from the `version` input, or
+# pyproject.toml's [project] or [tool.poetry] table.
+# Its notes are the matching section of CHANGELOG.md: `## <version>`, `## <version> - <date>`
+# or Keep a Changelog's `## [<version>] - <date>`. A release without a section fails here,
+# before anything is published.
+#
+# Callers publish the package themselves (so PyPI trusted publishing sees the repo's own
+# workflow), then call release-finish.yml to create the tag and the GitHub release.
+name: Release plan
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to release. Default: [project].version in pyproject.toml."
+        type: string
+        default: ""
+      changelog:
+        description: "Path of the changelog."
+        type: string
+        default: "CHANGELOG.md"
+      tag-prefix:
+        description: "Prefix of the release tag."
+        type: string
+        default: "v"
+    outputs:
+      release:
+        description: "'true' when this version has no tag yet and should be released."
+        value: ${{ jobs.plan.outputs.release }}
+      version:
+        value: ${{ jobs.plan.outputs.version }}
+      tag:
+        value: ${{ jobs.plan.outputs.tag }}
+      notes:
+        description: "The changelog section's body, used as the GitHub release notes."
+        value: ${{ jobs.plan.outputs.notes }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      notes: ${{ steps.plan.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+          CHANGELOG: ${{ inputs.changelog }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys, tomllib, uuid
+
+          # A manual run can pick any branch; only merged code is released.
+          default = os.environ["DEFAULT_BRANCH"]
+          if os.environ["REF"] != f"refs/heads/{default}":
+              sys.exit(f"::error::Releases run only on {default}, not {os.environ['REF']}.")
+
+          version = os.environ["VERSION"].strip()
+          if not version:
+              with open("pyproject.toml", "rb") as f:
+                  meta = tomllib.load(f)
+              version = meta.get("project", {}).get("version") or meta.get("tool", {}).get("poetry", {}).get("version")
+              if not version:
+                  sys.exit(
+                      "::error file=pyproject.toml::No version in [project] or [tool.poetry] "
+                      "(a dynamic version?). Pass the `version` input."
+                  )
+          tag = os.environ["TAG_PREFIX"] + version
+
+          # The API, not git, so it works in private repos with persist-credentials off.
+          # matching-refs returns [] when no tag matches, so any error (such as a 404 for a repo
+          # the token can't read) stops the run instead of looking like an untagged version.
+          # It matches by prefix, so compare names exactly: v1.2 isn't v1.2.0.
+          lookup = subprocess.run(
+              ["gh", "api", f"repos/{os.environ['GH_REPO']}/git/matching-refs/tags/{tag}",
+               "--jq", ".[].ref"],
+              capture_output=True, text=True,
+          )
+          if lookup.returncode != 0:
+              sys.exit(f"::error::Couldn't look up tag {tag}: {lookup.stderr.strip()}")
+          release = f"refs/tags/{tag}" not in lookup.stdout.split()
+
+          notes = ""
+          if release:
+              path = os.environ["CHANGELOG"]
+              try:
+                  text = open(path, encoding="utf-8").read()
+              except FileNotFoundError:
+                  sys.exit(f"::error::{path} is missing. Add a section for {version} before releasing.")
+              heading = re.compile(
+                  rf"^## \[?{re.escape(version)}\]?(?: - \d{{4}}-\d{{2}}-\d{{2}})?[ \t]*$", re.M
+              )
+              m = heading.search(text)
+              if not m:
+                  sys.exit(f"::error file={path}::No '## {version} - <YYYY-MM-DD>' section in {path}.")
+              end = re.compile(r"^## ", re.M).search(text, m.end())
+              notes = text[m.end(): end.start() if end else len(text)].strip()
+              if not notes:
+                  sys.exit(f"::error file={path}::The '## {version}' section in {path} is empty.")
+
+          print(f"{'Releasing' if release else 'Already tagged, nothing to release:'} {tag}")
+          delimiter = f"EOF_{uuid.uuid4().hex}"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"release={'true' if release else 'false'}\n")
+              out.write(f"version={version}\ntag={tag}\n")
+              out.write(f"notes<<{delimiter}\n{notes}\n{delimiter}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(f"## {tag}\n\n" + (notes if release else "Already tagged; nothing to release.") + "\n")
+          PY

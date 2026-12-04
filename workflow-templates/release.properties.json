@@ -1,0 +1,7 @@
+{
+  "name": "Release on merge",
+  "description": "Merging a version bump releases it: checks CHANGELOG.md, publishes to PyPI, then creates the tag and GitHub release.",
+  "iconName": "octicon tag",
+  "categories": ["Python"],
+  "filePatterns": ["pyproject.toml$"]
+}
