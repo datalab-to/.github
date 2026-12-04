@@ -1,0 +1,7 @@
+{
+  "name": "GPU tests (maintainer-started)",
+  "description": "Tests on a self-hosted GPU runner: on pushes to the default branch, and on a pull request's reviewed commit only when a maintainer starts the run.",
+  "iconName": "octicon cpu",
+  "categories": ["Python"],
+  "filePatterns": ["pyproject.toml$"]
+}
