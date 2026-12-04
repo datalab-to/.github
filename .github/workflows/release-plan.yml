@@ -1,6 +1,8 @@
 # Decides whether a push to the default branch is a release, and reads its notes.
 #
-# A release is a version in pyproject.toml (or the `version` input) with no tag yet.
+# Runs only on the default branch: a manual run on any other branch fails.
+# A release is a version with no tag yet. The version comes from the `version` input, or
+# pyproject.toml's [project] or [tool.poetry] table.
 # Its notes are the matching section of CHANGELOG.md: `## <version>`, `## <version> - <date>`
 # or Keep a Changelog's `## [<version>] - <date>`. A release without a section fails here,
 # before anything is published.
@@ -58,21 +60,43 @@ jobs:
           VERSION: ${{ inputs.version }}
           CHANGELOG: ${{ inputs.changelog }}
           TAG_PREFIX: ${{ inputs.tag-prefix }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
           import os, re, subprocess, sys, tomllib, uuid
 
+          # A manual run can pick any branch; only merged code is released.
+          default = os.environ["DEFAULT_BRANCH"]
+          if os.environ["REF"] != f"refs/heads/{default}":
+              sys.exit(f"::error::Releases run only on {default}, not {os.environ['REF']}.")
+
           version = os.environ["VERSION"].strip()
           if not version:
               with open("pyproject.toml", "rb") as f:
-                  version = tomllib.load(f)["project"]["version"]
+                  meta = tomllib.load(f)
+              version = meta.get("project", {}).get("version") or meta.get("tool", {}).get("poetry", {}).get("version")
+              if not version:
+                  sys.exit(
+                      "::error file=pyproject.toml::No version in [project] or [tool.poetry] "
+                      "(a dynamic version?). Pass the `version` input."
+                  )
           tag = os.environ["TAG_PREFIX"] + version
 
-          remote = subprocess.run(
-              ["git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}"],
-              capture_output=True, text=True, check=True,
-          ).stdout.strip()
-          release = not remote
+          # The API, not git, so it works in private repos with persist-credentials off.
+          # matching-refs returns [] when no tag matches, so any error (such as a 404 for a repo
+          # the token can't read) stops the run instead of looking like an untagged version.
+          # It matches by prefix, so compare names exactly: v1.2 isn't v1.2.0.
+          lookup = subprocess.run(
+              ["gh", "api", f"repos/{os.environ['GH_REPO']}/git/matching-refs/tags/{tag}",
+               "--jq", ".[].ref"],
+              capture_output=True, text=True,
+          )
+          if lookup.returncode != 0:
+              sys.exit(f"::error::Couldn't look up tag {tag}: {lookup.stderr.strip()}")
+          release = f"refs/tags/{tag}" not in lookup.stdout.split()
 
           notes = ""
           if release:
