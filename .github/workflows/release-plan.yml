@@ -4,8 +4,8 @@
 # A release is a version with no tag yet. The version comes from the `version` input, or
 # pyproject.toml's [project] or [tool.poetry] table.
 # Its notes are the matching section of CHANGELOG.md: `## <version>`, `## <version> - <date>`
-# or Keep a Changelog's `## [<version>] - <date>`. A release without a section, or with one that
-# holds only link definitions, fails here before anything is published.
+# or Keep a Changelog's `## [<version>] - <date>`, with wrapped lines joined. A release without a
+# section, or with one that holds only link definitions, fails here before anything is published.
 #
 # Callers publish the package themselves (so PyPI trusted publishing sees the repo's own
 # workflow), then call release-finish.yml to create the tag and the GitHub release.
@@ -68,6 +68,39 @@ jobs:
           python3 - <<'PY'
           import os, re, subprocess, sys, tomllib, uuid
 
+          # GitHub release notes keep single line breaks, so a changelog wrapped at 100 columns
+          # would show each wrapped line as its own line. Join the lines of each paragraph and
+          # list item; leave fenced code, blank lines, lines that start a block (list item,
+          # heading, quote, table, HTML, link definition) and Markdown hard breaks (two spaces or
+          # a backslash).
+          BLOCK_START = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\||```|~~~|<)")
+          LINK_DEF = re.compile(r"^ {0,3}\[[^\]]+\]:")
+          FENCE = re.compile(r"^\s*(```|~~~)")
+
+          def unwrap(text):
+              out, in_fence = [], False
+              for line in text.split("\n"):
+                  if FENCE.match(line):
+                      in_fence = not in_fence
+                      out.append(line)
+                      continue
+                  prev = out[-1] if out else ""
+                  if (
+                      not in_fence
+                      and line.strip()
+                      and prev.strip()
+                      and not BLOCK_START.match(line)
+                      and not LINK_DEF.match(line)
+                      and not LINK_DEF.match(prev)
+                      and not FENCE.match(prev)
+                      and not prev.endswith(("  ", "\\"))
+                      and not prev.lstrip().startswith(("#", "|", "<"))
+                  ):
+                      out[-1] = prev.rstrip() + " " + line.strip()
+                  else:
+                      out.append(line)
+              return "\n".join(out)
+
           # A manual run can pick any branch; only merged code is released.
           default = os.environ["DEFAULT_BRANCH"]
           if os.environ["REF"] != f"refs/heads/{default}":
@@ -121,6 +154,7 @@ jobs:
               link_def = re.compile(r"""^ {0,3}\[[^\]]+\]:[ \t]*\S+(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""", re.M)
               if not link_def.sub("", notes).strip():
                   sys.exit(f"::error file={path}::The '## {version}' section in {path} is empty.")
+              notes = unwrap(notes)
 
           print(f"{'Releasing' if release else 'Already tagged, nothing to release:'} {tag}")
           delimiter = f"EOF_{uuid.uuid4().hex}"
