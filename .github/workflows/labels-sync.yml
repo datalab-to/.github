@@ -1,0 +1,223 @@
+# Keeps a repo's labels in step with the shared set below: creates the missing ones, fixes the
+# color and description of the rest, and renames a label listed under `aliases`, so issues keep
+# it under the new name. It never deletes a label, so a repo's own labels (areas, for example)
+# are left alone.
+#
+# Call it from a workflow in each repo, pinned to a commit of datalab-to/.github; a new label
+# reaches a repo when its pin is bumped.
+#
+#   on:
+#     push:
+#       branches: [main]
+#       paths: [.github/workflows/labels.yml]
+#     schedule:
+#       - cron: "17 6 * * 1"
+#     workflow_dispatch:
+#   permissions: {}
+#   jobs:
+#     labels:
+#       uses: datalab-to/.github/.github/workflows/labels-sync.yml@<commit on main>
+#       with:
+#         groups: core backend
+#       permissions:
+#         issues: write
+#
+# Groups: `core` belongs in every repo; `backend` is for repos whose bug form answer names an
+# inference backend (marker, surya, chandra, lift).
+name: Labels sync
+
+on:
+  workflow_call:
+    inputs:
+      groups:
+        description: "Space-separated label groups to apply."
+        type: string
+        default: "core"
+      dry-run:
+        description: "Print the changes without making them."
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GROUPS: ${{ inputs.groups }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # The shared labels. Colors are hex without `#`. `aliases` are old names to rename.
+          # Stale-bot rules depend on `needs-info`, `accepted`, `planned` and `stale`.
+          LABELS: |
+            [[label]]
+            group = "core"
+            name = "bug"
+            color = "d73a4a"
+            description = "Something isn't working"
+
+            [[label]]
+            group = "core"
+            name = "bug: crash"
+            color = "b60205"
+            description = "Crash, error or out of memory"
+            aliases = ["bug: breaking"]
+
+            [[label]]
+            group = "core"
+            name = "bug: output"
+            color = "f9d0c4"
+            description = "Wrong or poor-quality output"
+
+            [[label]]
+            group = "core"
+            name = "enhancement"
+            color = "a2eeef"
+            description = "New feature or improvement"
+
+            [[label]]
+            group = "core"
+            name = "documentation"
+            color = "0075ca"
+            description = "README, docs or examples"
+
+            [[label]]
+            group = "core"
+            name = "question"
+            color = "d876e3"
+            description = "A usage question; the Slack community is the better place for these"
+
+            [[label]]
+            group = "core"
+            name = "needs-info"
+            color = "fbca04"
+            description = "Waiting on details from the reporter; closes if there's no reply"
+
+            [[label]]
+            group = "core"
+            name = "accepted"
+            color = "0e8a16"
+            description = "Reproduced or accepted by a maintainer; never marked stale"
+
+            [[label]]
+            group = "core"
+            name = "planned"
+            color = "5319e7"
+            description = "On our roadmap; never marked stale"
+
+            [[label]]
+            group = "core"
+            name = "stale"
+            color = "ededed"
+            description = "No recent activity; closes soon unless someone replies"
+
+            [[label]]
+            group = "core"
+            name = "duplicate"
+            color = "cfd3d7"
+            description = "Already reported in another issue or pull request"
+
+            [[label]]
+            group = "core"
+            name = "wontfix"
+            color = "ffffff"
+            description = "Not planned"
+
+            [[label]]
+            group = "core"
+            name = "good first issue"
+            color = "7057ff"
+            description = "A good place for a first contribution"
+
+            [[label]]
+            group = "core"
+            name = "help wanted"
+            color = "008672"
+            description = "We'd welcome a pull request for this"
+
+            [[label]]
+            group = "backend"
+            name = "backend: transformers"
+            color = "c5def5"
+            description = "Runs the model with Hugging Face transformers"
+
+            [[label]]
+            group = "backend"
+            name = "backend: vllm"
+            color = "c5def5"
+            description = "Runs the model with vLLM"
+
+            [[label]]
+            group = "backend"
+            name = "backend: llama.cpp"
+            color = "c5def5"
+            description = "Runs the model with llama.cpp"
+
+            [[label]]
+            group = "backend"
+            name = "backend: mlx"
+            color = "c5def5"
+            description = "Runs the model with MLX"
+
+            [[label]]
+            group = "backend"
+            name = "backend: api"
+            color = "c5def5"
+            description = "Uses the hosted Datalab API"
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys, tomllib
+          from urllib.parse import quote
+
+          labels = tomllib.loads(os.environ["LABELS"])["label"]
+          groups = set(os.environ["GROUPS"].split())
+          unknown = groups - {l["group"] for l in labels}
+          if not groups or unknown:
+              sys.exit(f"::error::Unknown or missing label groups: {' '.join(sorted(unknown)) or '(none)'}.")
+          dry = os.environ["DRY_RUN"] == "true"
+          repo = os.environ["GH_REPO"]
+
+          def api(*args):
+              return subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout
+
+          # Label names are case-insensitive on GitHub.
+          have = {}
+          for line in api("--paginate", f"repos/{repo}/labels?per_page=100", "--jq", ".[]").splitlines():
+              label = json.loads(line)
+              have[label["name"].lower()] = label
+
+          changes = []
+
+          def apply(what, args):
+              changes.append(what)
+              print(("would " if dry else "") + what)
+              if not dry:
+                  api(*args)
+
+          for want in (l for l in labels if l["group"] in groups):
+              name, color, description = want["name"], want["color"].lower(), want["description"]
+              fields = ["-f", f"color={color}", "-f", f"description={description}"]
+              current = have.get(name.lower())
+              old = [have[a.lower()] for a in want.get("aliases", []) if a.lower() in have]
+              if current and old:
+                  print(f"::warning::{repo} has both {name!r} and {old[0]['name']!r}; "
+                        "move the issues to the first and delete the second by hand.")
+              if current:
+                  if (current["name"], current["color"].lower(), current["description"] or "") != (name, color, description):
+                      apply(f"update {name!r}", ["-X", "PATCH", f"repos/{repo}/labels/{quote(current['name'], safe='')}",
+                                                 "-f", f"new_name={name}", *fields])
+              elif old:
+                  apply(f"rename {old[0]['name']!r} to {name!r}",
+                        ["-X", "PATCH", f"repos/{repo}/labels/{quote(old[0]['name'], safe='')}",
+                         "-f", f"new_name={name}", *fields])
+              else:
+                  apply(f"create {name!r}", ["-X", "POST", f"repos/{repo}/labels", "-f", f"name={name}", *fields])
+
+          summary = "\n".join(f"- {c}" for c in changes) or "- nothing to change"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"### Labels{' (dry run)' if dry else ''}\n\n{summary}\n")
+          PY
