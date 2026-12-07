@@ -1,9 +1,11 @@
 # Creates the tag and the GitHub release after the caller has published the package.
 #
-# The release notes are the changelog section, followed by GitHub's generated list of the pull
-# requests merged since the previous release, their authors, first-time contributors and a compare
-# link. A repo can group or filter that list (for example, leave out Dependabot) with its own
-# .github/release.yml.
+# The release notes are the changelog section, then a "Pull requests" section: GitHub's generated
+# list of the pull requests merged since the previous release, their authors, first-time
+# contributors and a compare link. Its "What's Changed" heading is renamed, so it isn't read as one
+# more changelog group. A repo can group or filter the list (for example, leave out Dependabot) with
+# its own .github/release.yml. If GitHub can't generate the list, the release has the changelog
+# section alone: the package is already on PyPI, so the release isn't held back for it.
 #
 # The tag is created through the GitHub API at the commit that was built, so a tag-triggered
 # workflow doesn't publish a second time (events from GITHUB_TOKEN start no workflows).
@@ -39,6 +41,12 @@ jobs:
             echo "Release $TAG already exists; nothing to do."
             exit 0
           fi
-          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --target "$SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" \
-            --generate-notes
+          notes="$RUNNER_TEMP/notes.md"
+          printf '%s\n' "$NOTES" > "$notes"
+          if prs="$(gh api -X POST "repos/$GH_REPO/releases/generate-notes" \
+                -f tag_name="$TAG" -f target_commitish="$SHA" --jq .body)"; then
+            printf '\n---\n\n%s\n' "$prs" | sed "s/^## What's Changed$/## Pull requests/" >> "$notes"
+          else
+            echo "::warning::Couldn't generate the list of pull requests; the release has the changelog notes only."
+          fi
+          gh release create "$TAG" --target "$SHA" --title "$TAG" --notes-file "$notes"
