@@ -65,7 +65,8 @@ Fixed:
   "Breaking:" for anything that needs users to change their code, config or install.
 - Write for users, not as commit messages: say what changed and what they need to do.
 - The section is written in the pull request that bumps the version.
-- The release's GitHub notes are copied from that section.
+- The release's GitHub notes are copied from that section, followed by GitHub's list of the pull
+  requests merged since the previous release.
 
 ## Code of conduct
 
