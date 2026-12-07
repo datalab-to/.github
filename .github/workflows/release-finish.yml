@@ -1,5 +1,10 @@
 # Creates the tag and the GitHub release after the caller has published the package.
 #
+# The release notes are the changelog section, followed by GitHub's generated list of the pull
+# requests merged since the previous release, their authors, first-time contributors and a compare
+# link. A repo can group or filter that list (for example, leave out Dependabot) with its own
+# .github/release.yml.
+#
 # The tag is created through the GitHub API at the commit that was built, so a tag-triggered
 # workflow doesn't publish a second time (events from GITHUB_TOKEN start no workflows).
 # Re-running is safe: an existing release is left alone.
@@ -35,4 +40,5 @@ jobs:
             exit 0
           fi
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --target "$SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --target "$SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes
