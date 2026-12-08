@@ -5,12 +5,11 @@
 #     `bug: output`, and "Inference backend" gives `backend: <name>`. Only labels the repo
 #     already has are added (labels-sync.yml creates them), so a repo without the backend group
 #     gets no backend labels;
-#   - if "Command or code", "Sample input" or "Raw output" is a placeholder such as "n/a",
-#     adds `needs-info` and comments with what's missing;
-#   - welcomes a reporter's first issue in the repo, in the same comment.
-# When the reporter edits the issue and the fields this bot asked for are filled in, or when the
-# reporter comments, it removes `needs-info` (and `stale`). issue-stale.yml closes issues that
-# keep `needs-info` without a reply.
+#   - if "Command or code", "Sample input" or "Raw output" is missing or a placeholder such as
+#     "n/a", adds `needs-info` and comments with what's missing.
+# It removes `needs-info` (and `stale`) when the reporter comments, or when an edit fills in the
+# fields that were missing before it. issue-stale.yml closes issues that keep `needs-info`
+# without a reply.
 #
 # Labels are added only when the issue is opened, so a maintainer's relabeling sticks. Issues
 # not filed with the bug form (feature requests, issues made through the API) get no labels and
@@ -69,20 +68,23 @@ jobs:
           }
           NEEDED = ["Command or code", "Sample input", "Raw output"]
           PLACEHOLDER = re.compile(r"(?i)(n/?a|none|nothing|no|null|nil|idk|tbd|same|see above|-+|\.+|\?+)")
-          MARKER = "<!-- datalab-issue-triage -->"
-          COMMUNITY = "https://www.datalab.to/community?utm_source=gh-issues&utm_medium=bot"
           WAIT = "If there's no reply, it's marked stale after 2 weeks and closed a week after that."
-
-          event = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))
-          repo, name, action = os.environ["GH_REPO"], os.environ["EVENT"], event["action"]
-          issue = event["issue"]
-          number, author = issue["number"], issue["user"]["login"]
-          if issue.get("pull_request") or issue["state"] != "open" or issue["user"]["type"] == "Bot":
-              sys.exit(0)
-          current = {l["name"] for l in issue["labels"]}
 
           def api(*args):
               return subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout
+
+          event = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))
+          repo, name, action = os.environ["GH_REPO"], os.environ["EVENT"], event["action"]
+          number = event["issue"]["number"]
+          if event["issue"].get("pull_request"):
+              sys.exit(0)
+          # The payload is a snapshot from when the event fired; an earlier run for this issue
+          # (queued ahead of this one) may have changed the labels since, so read them now.
+          issue = json.loads(api(f"repos/{repo}/issues/{number}"))
+          author = issue["user"]["login"]
+          if issue["state"] != "open" or issue["user"]["type"] == "Bot":
+              sys.exit(0)
+          current = {l["name"] for l in issue["labels"]}
 
           def form(body):
               """The form's answers by field label. GitHub writes each as `### <label>` then the answer."""
@@ -95,7 +97,8 @@ jobs:
               return answers
 
           def missing(answers):
-              return [f for f in NEEDED if f in answers and (len(answers[f]) < 3 or PLACEHOLDER.fullmatch(answers[f]))]
+              """Needed fields that are absent (a deleted section counts) or hold a placeholder."""
+              return [f for f in NEEDED if len(answers.get(f, "")) < 3 or PLACEHOLDER.fullmatch(answers[f])]
 
           def remove(label):
               if label in current:
@@ -113,13 +116,13 @@ jobs:
                   remove("stale")
 
           elif action == "edited":
-              # Clear needs-info only if this bot set it (a maintainer may have asked for something
-              # else) and the fields it asked for are now filled in.
-              if is_bug and "needs-info" in current and not missing(answers):
-                  comments = json.loads(api("--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"))
-                  if any(c["user"]["login"] == "github-actions[bot]" and MARKER in c["body"] for page in comments for c in page):
-                      remove("needs-info")
-                      remove("stale")
+              # Clear needs-info only when this edit fills in fields that were missing before it.
+              # An edit to a report that was already complete leaves it: a maintainer who added
+              # needs-info is waiting on something else.
+              before = form(event.get("changes", {}).get("body", {}).get("from"))
+              if is_bug and "needs-info" in current and KIND in before and missing(before) and not missing(answers):
+                  remove("needs-info")
+                  remove("stale")
 
           elif action == "opened":
               have = {l.lower() for l in api("--paginate", f"repos/{repo}/labels?per_page=100", "--jq", ".[].name").splitlines()}
@@ -133,24 +136,10 @@ jobs:
                   print(f"add {add}")
                   api("-X", "POST", f"repos/{repo}/issues/{number}/labels", *(a for l in add for a in ("-f", f"labels[]={l}")))
 
-              first = False
-              if issue["author_association"] not in ("OWNER", "MEMBER", "COLLABORATOR"):
-                  mine = json.loads(api(f"repos/{repo}/issues?creator={quote(author)}&state=all&per_page=100"))
-                  first = sum(1 for i in mine if not i.get("pull_request")) <= 1
-
-              parts = []
-              if first:
-                  parts.append(
-                      f"Thanks for opening your first issue here, @{author}. A maintainer will take a look. "
-                      f"For setup and usage questions, the [Datalab Slack community]({COMMUNITY}) is usually faster."
-                  )
               if gaps:
                   fields = "\n".join(f"- **{f}**" for f in gaps)
-                  parts.append(
-                      "We need a bit more to reproduce this. Please edit the issue to fill in:\n\n"
-                      f"{fields}\n\nFor a sample file, a public or made-up file that shows the problem is fine. {WAIT}"
-                  )
-              if parts:
                   print("comment")
-                  api("-X", "POST", f"repos/{repo}/issues/{number}/comments", "-f", "body=" + "\n\n".join(parts + [MARKER]))
+                  api("-X", "POST", f"repos/{repo}/issues/{number}/comments", "-f",
+                      "body=We need a bit more to reproduce this. Please edit the issue to fill in:\n\n"
+                      f"{fields}\n\nFor a sample file, a public or made-up file that shows the problem is fine. {WAIT}")
           PY
