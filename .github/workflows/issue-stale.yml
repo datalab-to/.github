@@ -1,0 +1,60 @@
+# Closes issues that wait on the reporter: an open issue labeled `needs-info` with no activity
+# for 14 days is labeled `stale` with a comment, and closed as not planned 7 days later unless
+# someone replies. Any activity removes `stale`. Nothing else is touched: issues without
+# `needs-info`, issues labeled `accepted` or `planned`, and all pull requests.
+#
+# `needs-info` comes from issue-triage.yml or a maintainer; issue-triage.yml removes it when the
+# reporter replies. Run it daily from each repo, pinned to a commit of datalab-to/.github:
+#
+#   on:
+#     schedule:
+#       - cron: "41 5 * * *"
+#     workflow_dispatch:
+#       inputs:
+#         dry-run: {type: boolean, default: false}
+#   permissions: {}
+#   jobs:
+#     stale:
+#       uses: datalab-to/.github/.github/workflows/issue-stale.yml@<commit on main>
+#       with:
+#         dry-run: ${{ inputs.dry-run || false }}
+#       permissions:
+#         actions: write
+#         issues: write
+name: Issue stale
+
+on:
+  workflow_call:
+    inputs:
+      dry-run:
+        description: "Log what would change without changing anything."
+        type: boolean
+        default: false
+
+permissions:
+  # actions: write lets the action delete the cache it keeps its progress in between runs.
+  actions: write
+  issues: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          only-issue-labels: needs-info
+          exempt-issue-labels: accepted,planned
+          days-before-issue-stale: 14
+          days-before-issue-close: 7
+          days-before-pr-stale: -1
+          days-before-pr-close: -1
+          stale-issue-label: stale
+          close-issue-reason: not_planned
+          stale-issue-message: >-
+            This issue is waiting on more information and has had no activity for 2 weeks. It
+            will close in a week unless someone replies.
+          close-issue-message: >-
+            Closing, since we didn't get the information needed to look into this. Reply with the
+            details and a maintainer can reopen it, or open a new issue.
+          debug-only: ${{ inputs.dry-run }}
