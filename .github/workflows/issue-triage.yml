@@ -1,0 +1,156 @@
+# Triages issues filed with the org's bug report form (.github/ISSUE_TEMPLATE/bug_report.yml).
+#
+# When an issue is opened:
+#   - labels it from the form's answers: "What kind of bug is it?" gives `bug: crash` or
+#     `bug: output`, and "Inference backend" gives `backend: <name>`. Only labels the repo
+#     already has are added (labels-sync.yml creates them), so a repo without the backend group
+#     gets no backend labels;
+#   - if "Command or code", "Sample input" or "Raw output" is a placeholder such as "n/a",
+#     adds `needs-info` and comments with what's missing;
+#   - welcomes a reporter's first issue in the repo, in the same comment.
+# When the reporter edits the issue and the fields this bot asked for are filled in, or when the
+# reporter comments, it removes `needs-info` (and `stale`). issue-stale.yml closes issues that
+# keep `needs-info` without a reply.
+#
+# Labels are added only when the issue is opened, so a maintainer's relabeling sticks. Issues
+# not filed with the bug form (feature requests, issues made through the API) get no labels and
+# no needs-info comment. The bot posts at most one comment per issue.
+#
+# Call it from a workflow in each repo, pinned to a commit of datalab-to/.github:
+#
+#   on:
+#     issues:
+#       types: [opened, edited]
+#     issue_comment:
+#       types: [created]
+#   permissions: {}
+#   jobs:
+#     triage:
+#       if: ${{ !github.event.issue.pull_request }}
+#       uses: datalab-to/.github/.github/workflows/issue-triage.yml@<commit on main>
+#       permissions:
+#         issues: write
+name: Issue triage
+
+on:
+  workflow_call:
+
+permissions:
+  issues: write
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Runs for one issue go one at a time, so a quick edit after opening sees the new labels.
+    concurrency:
+      group: issue-triage-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+          from urllib.parse import quote
+
+          # The bug form's labels and options; keep in step with .github/ISSUE_TEMPLATE/bug_report.yml.
+          KIND = "What kind of bug is it?"
+          KIND_LABELS = {"Crash, error or out of memory": "bug: crash", "Wrong or poor-quality output": "bug: output"}
+          BACKEND = "Inference backend"
+          BACKEND_LABELS = {
+              "transformers": "backend: transformers",
+              "vLLM": "backend: vllm",
+              "llama.cpp": "backend: llama.cpp",
+              "MLX": "backend: mlx",
+              "Datalab API": "backend: api",
+          }
+          NEEDED = ["Command or code", "Sample input", "Raw output"]
+          PLACEHOLDER = re.compile(r"(?i)(n/?a|none|nothing|no|null|nil|idk|tbd|same|see above|-+|\.+|\?+)")
+          MARKER = "<!-- datalab-issue-triage -->"
+          COMMUNITY = "https://www.datalab.to/community?utm_source=gh-issues&utm_medium=bot"
+          WAIT = "If there's no reply, it's marked stale after 2 weeks and closed a week after that."
+
+          event = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))
+          repo, name, action = os.environ["GH_REPO"], os.environ["EVENT"], event["action"]
+          issue = event["issue"]
+          number, author = issue["number"], issue["user"]["login"]
+          if issue.get("pull_request") or issue["state"] != "open" or issue["user"]["type"] == "Bot":
+              sys.exit(0)
+          current = {l["name"] for l in issue["labels"]}
+
+          def api(*args):
+              return subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout
+
+          def form(body):
+              """The form's answers by field label. GitHub writes each as `### <label>` then the answer."""
+              parts = re.split(r"^### (.+?)[ \t]*$", body or "", flags=re.M)
+              answers = {}
+              for label, text in zip(parts[1::2], parts[2::2]):
+                  lines = [l for l in text.strip().splitlines() if not re.match(r"\s*(```|~~~)", l)]
+                  answer = "\n".join(lines).strip()
+                  answers[label.strip()] = "" if answer == "_No response_" else answer
+              return answers
+
+          def missing(answers):
+              return [f for f in NEEDED if f in answers and (len(answers[f]) < 3 or PLACEHOLDER.fullmatch(answers[f]))]
+
+          def remove(label):
+              if label in current:
+                  print(f"remove {label!r}")
+                  api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{quote(label, safe='')}")
+
+          answers = form(issue["body"])
+          is_bug = KIND in answers
+
+          if name == "issue_comment":
+              # A reply from the reporter is what needs-info waits for.
+              commenter = event["comment"]["user"]
+              if commenter["login"] == author and commenter["type"] != "Bot" and "needs-info" in current:
+                  remove("needs-info")
+                  remove("stale")
+
+          elif action == "edited":
+              # Clear needs-info only if this bot set it (a maintainer may have asked for something
+              # else) and the fields it asked for are now filled in.
+              if is_bug and "needs-info" in current and not missing(answers):
+                  comments = json.loads(api("--paginate", "--slurp", f"repos/{repo}/issues/{number}/comments?per_page=100"))
+                  if any(c["user"]["login"] == "github-actions[bot]" and MARKER in c["body"] for page in comments for c in page):
+                      remove("needs-info")
+                      remove("stale")
+
+          elif action == "opened":
+              have = {l.lower() for l in api("--paginate", f"repos/{repo}/labels?per_page=100", "--jq", ".[].name").splitlines()}
+              # Adding a label the repo doesn't have would create it, so add only existing ones.
+              add = [KIND_LABELS.get(answers.get(KIND)), BACKEND_LABELS.get(answers.get(BACKEND))] if is_bug else []
+              gaps = missing(answers) if is_bug else []
+              if gaps:
+                  add.append("needs-info")
+              add = [l for l in add if l and l.lower() in have and l not in current]
+              if add:
+                  print(f"add {add}")
+                  api("-X", "POST", f"repos/{repo}/issues/{number}/labels", *(a for l in add for a in ("-f", f"labels[]={l}")))
+
+              first = False
+              if issue["author_association"] not in ("OWNER", "MEMBER", "COLLABORATOR"):
+                  mine = json.loads(api(f"repos/{repo}/issues?creator={quote(author)}&state=all&per_page=100"))
+                  first = sum(1 for i in mine if not i.get("pull_request")) <= 1
+
+              parts = []
+              if first:
+                  parts.append(
+                      f"Thanks for opening your first issue here, @{author}. A maintainer will take a look. "
+                      f"For setup and usage questions, the [Datalab Slack community]({COMMUNITY}) is usually faster."
+                  )
+              if gaps:
+                  fields = "\n".join(f"- **{f}**" for f in gaps)
+                  parts.append(
+                      "We need a bit more to reproduce this. Please edit the issue to fill in:\n\n"
+                      f"{fields}\n\nFor a sample file, a public or made-up file that shows the problem is fine. {WAIT}"
+                  )
+              if parts:
+                  print("comment")
+                  api("-X", "POST", f"repos/{repo}/issues/{number}/comments", "-f", "body=" + "\n\n".join(parts + [MARKER]))
+          PY
