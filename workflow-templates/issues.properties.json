@@ -1,0 +1,5 @@
+{
+  "name": "Issues",
+  "description": "Shared issue bots: labels bug reports from the form, asks for missing info, and closes needs-info issues with no reply.",
+  "iconName": "octicon issue-opened"
+}
