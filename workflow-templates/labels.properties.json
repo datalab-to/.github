@@ -1,0 +1,5 @@
+{
+  "name": "Labels",
+  "description": "Keeps the repo's labels in step with the shared Datalab label set: creates, updates and renames, never deletes.",
+  "iconName": "octicon tag"
+}
