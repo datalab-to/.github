@@ -1,0 +1,7 @@
+{
+  "name": "Model card",
+  "description": "Upload MODEL_CARD.md to the model's Hugging Face repo as its card, using Hugging Face trusted publishing. Run by hand; shows the difference from the live card first.",
+  "iconName": "octicon upload",
+  "categories": ["Python"],
+  "filePatterns": ["MODEL_CARD.md$"]
+}
