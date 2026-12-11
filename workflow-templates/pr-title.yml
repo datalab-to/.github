@@ -1,5 +1,5 @@
 # Requires pull request titles to be Conventional Commits (`type(scope)!: description`), and
-# labels each pull request `type: <type>`, plus `breaking` for `!`. On a push to
+# labels each pull request with its type (`feat`, `fix`, ...), plus `breaking` for `!`. On a push to
 # $default-branch it labels the pull request that was merged, so a fork's pull request gets its
 # label too. Add .github/release.yml (repo-templates/github/release.yml in datalab-to/.github) to
 # group release notes by these labels.
