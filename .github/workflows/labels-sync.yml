@@ -52,8 +52,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           # The shared labels. Colors are hex without `#`. `aliases` are old names to rename.
-          # The `type: *` and `breaking` labels are set by pr-title.yml from a pull request's title;
-          # keep them in step with its TYPES and BREAKING.
+          # The type labels (`feat`, `fix`, ...) and `breaking` are set by pr-title.yml from a pull request's title;
+          # keep them in step with its TYPES and BREAKING. They match datalab-to/datalab's PR labels.
           # Stale-bot rules depend on `needs-info`, `accepted`, `planned` and `stale`.
           LABELS: |
             [[label]]
@@ -143,61 +143,71 @@ jobs:
 
             [[label]]
             group = "core"
-            name = "type: feat"
+            name = "feat"
+            aliases = ["type: feat"]
             color = "0e8a16"
             description = "A new feature users can use"
 
             [[label]]
             group = "core"
-            name = "type: fix"
+            name = "fix"
+            aliases = ["type: fix"]
             color = "d73a4a"
             description = "A bug fix"
 
             [[label]]
             group = "core"
-            name = "type: perf"
+            name = "perf"
+            aliases = ["type: perf"]
             color = "fbca04"
             description = "Faster or cheaper, with no change in behavior"
 
             [[label]]
             group = "core"
-            name = "type: refactor"
+            name = "refactor"
+            aliases = ["type: refactor"]
             color = "d4c5f9"
             description = "A code change with no change in behavior"
 
             [[label]]
             group = "core"
-            name = "type: docs"
+            name = "docs"
+            aliases = ["type: docs"]
             color = "0075ca"
             description = "Documentation only"
 
             [[label]]
             group = "core"
-            name = "type: test"
+            name = "test"
+            aliases = ["type: test"]
             color = "bfd4f2"
             description = "Tests only"
 
             [[label]]
             group = "core"
-            name = "type: build"
+            name = "build"
+            aliases = ["type: build"]
             color = "5319e7"
             description = "Build system, packaging or dependencies"
 
             [[label]]
             group = "core"
-            name = "type: ci"
+            name = "ci"
+            aliases = ["type: ci"]
             color = "1d76db"
             description = "CI workflows and scripts"
 
             [[label]]
             group = "core"
-            name = "type: chore"
+            name = "chore"
+            aliases = ["type: chore"]
             color = "ededed"
             description = "Maintenance that fits no other type"
 
             [[label]]
             group = "core"
-            name = "type: revert"
+            name = "revert"
+            aliases = ["type: revert"]
             color = "b60205"
             description = "Reverts an earlier change"
 

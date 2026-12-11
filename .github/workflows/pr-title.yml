@@ -9,8 +9,8 @@
 #
 # On a pull request (opened, edited, reopened, new commits, labels changed):
 #   - fails the check when the title is not a Conventional Commit;
-#   - on a pull request from a branch in the repo, sets the `type: <type>` label (plus
-#     `breaking` for `!`), and keeps one comment that says what's wrong while the title fails.
+#   - on a pull request from a branch in the repo, sets its type label (`feat`, `fix`, ...), plus
+#     `breaking` for `!`, and keeps one comment that says what's wrong while the title fails.
 #     A fork's pull request can't be labeled or commented on (its token is read-only), so its
 #     check fails with the reason in the log and the job summary.
 # On a push to the default branch: labels the pull request that the pushed commit merged, so a
@@ -19,7 +19,7 @@
 # `.github/release.yml`.
 #
 # It reads only the pull request's title, labels and comments, through the API. It checks out
-# nothing, and the title never reaches a shell. It only adds and removes `type: *` and
+# nothing, and the title never reaches a shell. It only adds and removes the type labels and
 # `breaking` labels; labels-sync.yml defines them for every repo, and they are created here
 # too when missing.
 #
@@ -69,7 +69,6 @@ jobs:
           import json, os, re, subprocess, sys
           from urllib.parse import quote
 
-          LABEL_PREFIX = "type: "
           BREAKING_LABEL = "breaking"
           # type -> (color, description). Keep in step with the labels in labels-sync.yml.
           TYPES = {
@@ -117,15 +116,15 @@ jobs:
               if parsed is None:
                   return set()
               kind, breaking = parsed
-              return {LABEL_PREFIX + kind} | ({BREAKING_LABEL} if breaking else set())
+              return {kind} | ({BREAKING_LABEL} if breaking else set())
 
           def sync_labels(number, current, want):
-              have = {l for l in current if l.startswith(LABEL_PREFIX) or l == BREAKING_LABEL}
+              have = {l for l in current if l in TYPES or l == BREAKING_LABEL}
               add, remove = want - have, have - want
               if add:
                   existing = set(gh("api", "--paginate", f"repos/{repo}/labels", "--jq", ".[].name").splitlines())
                   for name in sorted(add - existing):
-                      color, desc = BREAKING if name == BREAKING_LABEL else TYPES[name.removeprefix(LABEL_PREFIX)]
+                      color, desc = BREAKING if name == BREAKING_LABEL else TYPES[name]
                       gh("api", f"repos/{repo}/labels", "-f", f"name={name}", "-f", f"color={color}", "-f", f"description={desc}")
                   for name in sorted(add):
                       gh("api", f"repos/{repo}/issues/{number}/labels", "-f", f"labels[]={name}")
