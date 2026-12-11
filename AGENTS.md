@@ -10,7 +10,7 @@ There is no package and no test suite here; the checks below are the lints.
 | --- | --- | --- |
 | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | Default community files | Every public repo without its own copy, as soon as the change merges |
 | `.github/workflows/` | Shared workflows (`on: workflow_call`): release, changelog check, labels, issue bots | Only repos that move their pin to the new commit |
-| `workflow-templates/` | Starter workflows for other repos (Actions → New workflow), each pinned to a commit of this repo | New adoptions only |
+| `workflow-templates/` | Starter workflows for other repos (Actions → New workflow). Calls to shared workflows are pinned to this repo. | New adoptions only |
 | `repo-templates/` | Files other repos copy: `AGENTS.md`, `CLAUDE.md`, shared skills, and the model repos' README, `MODEL_CARD.md` and self-hosting doc | Repos that copy them |
 | `.github/dependabot.yml` | Dependabot for this repo, and the reference config other repos copy | This repo |
 | `profile/` | The org's profile page | github.com/datalab-to |
@@ -41,13 +41,14 @@ Run these before opening a PR:
 
 ```bash
 actionlint .github/workflows/*.yml workflow-templates/*.yml
-uvx zizmor .github/workflows workflow-templates
+uvx zizmor .github/workflows/*.yml workflow-templates/*.yml
 uvx check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
 for f in workflow-templates/*.properties.json; do python3 -m json.tool "$f" >/dev/null || echo "$f"; done
 ```
 
 actionlint reports `concurrency.queue` in `workflow-templates/release.yml` as unknown. GitHub accepts
 it, so ignore that one finding. Self-hosted runner labels go in `.github/actionlint.yaml`.
+`zizmor` reports an informational finding for token-based PyPI publishing in the release template.
 `check-jsonschema` doesn't check per-ecosystem rules (for example, `pip` rejects
 `versioning-strategy: widen`); GitHub's Dependabot check on the PR does.
 

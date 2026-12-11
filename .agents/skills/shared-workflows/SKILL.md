@@ -6,8 +6,8 @@ description: Change a shared workflow in datalab-to/.github (release-plan, relea
 # Changing a shared workflow
 
 Other repos call the workflows in `.github/workflows/` at a pinned commit, so merging a change
-here affects nobody until a repo moves its pin. The templates in `workflow-templates/` carry the
-pin that new adoptions start from.
+here affects callers when they move their pins. Templates that call a shared workflow carry the
+pin for new adoptions.
 
 ## 1. Make the change
 
@@ -37,7 +37,8 @@ publishes to PyPI.
 
 ## 3. After merge: move the pins
 
-1. Get the merge commit: `git fetch origin && git rev-parse origin/main`.
+1. Get the PR's merge commit: `gh pr view <number> --json mergeCommit -q .mergeCommit.oid`. Don't
+   use the tip of `main`: another PR may have merged since.
 2. In a second PR, point the matching template in `workflow-templates/` at that SHA. Keep the
    trailing comment (`# main`) where the template has one.
 3. Calling repos then move their own pins. Dependabot's monthly `github-actions` update is meant

@@ -35,9 +35,8 @@ tables, math, handwriting).>
 ## Intended use
 
 - **For:** <document types and settings it is good at>.
-- **Not for:** <what it isn't good at>. For the hardest documents or large volumes, the hosted
-  [Datalab API](https://www.datalab.to/?utm_source=hf-<model>&utm_medium=model-card) uses
-  [Chandra](https://huggingface.co/datalab-to/chandra-ocr-2) and other models.
+- **Not for:** <what it isn't good at>. For the hardest documents or large volumes, use the hosted
+  [Datalab API](https://www.datalab.to/?utm_source=hf-<model>&utm_medium=model-card).
 
 ## Quickstart
 
@@ -114,6 +113,8 @@ show that differs from this table, and why.> Full results, throughput and how to
   email hi@datalab.to.
 
 ## License
+
+<!-- Keep these license terms in step with the Commercial usage section of the README template. -->
 
 The model weights use a modified OpenRAIL-M license ([LICENSE](LICENSE)): free for research,
 personal use, and startups under $5M in funding or revenue, and not for use that competes with the

@@ -9,7 +9,7 @@
 </p>
 <h1 align="center">Datalab</h1>
 <p align="center">
-  <strong>State of the Art models for Document Intelligence</strong>
+  <strong>State of the art models for document intelligence</strong>
 </p>
 <p align="center">
   <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/Code%20License-Apache_2.0-green.svg" alt="Code License"></a>
@@ -75,12 +75,6 @@ match the bounds in pyproject.toml. -->
 
 <The output format, briefly, with a link to the full description.>
 
-### Agent skill
-
-```shell
-<cli> --install-skill    # writes .agents/skills/<package>/SKILL.md
-```
-
 ## Serving the model yourself
 
 <!-- Models served by vLLM, llama.cpp or MLX only. -->
@@ -110,10 +104,12 @@ Something else? Ask in the [Slack community](https://www.datalab.to/community?ut
 
 ## Commercial usage
 
-This code is Apache 2.0, and our model weights use a modified OpenRAIL-M license (free for research,
-personal use, and startups under $5M funding/revenue, cannot be used competitively with our API). To
-remove the OpenRAIL license requirements, or for broader commercial licensing, visit our
-[pricing page](https://www.datalab.to/pricing?utm_source=gh-<repo>&utm_medium=readme).
+<!-- Keep these license terms in step with the License section of the MODEL_CARD.md template. -->
+
+The code is Apache 2.0. The model weights use a modified OpenRAIL-M license: free for research,
+personal use, and startups under $5M in funding or revenue, and not for use that competes with the
+Datalab API. To remove the OpenRAIL license requirements, or for broader commercial licensing,
+see our [pricing page](https://www.datalab.to/pricing?utm_source=gh-<repo>&utm_medium=readme).
 
 ## Citation
 

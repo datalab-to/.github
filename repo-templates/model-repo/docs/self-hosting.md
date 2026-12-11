@@ -1,7 +1,8 @@
 <!--
   Template for docs/self-hosting.md in repos whose model is served by vLLM, llama.cpp or MLX.
   Take every prompt, size and sampling setting from the package's code, not from the Hub's
-  auto-generated "Use this model" snippets. Run every command before publishing. Delete this comment.
+  auto-generated "Use this model" snippets. Keep only backends tested with these weights.
+  Run every command before publishing. Delete this comment.
 -->
 
 # Serving <model> yourself
@@ -53,7 +54,8 @@ server uses it>.
 
 ### Prompts
 
-Use these strings exactly. The model was trained on them, and other wording gives worse output.
+Use these strings exactly, as the package sends them. The model was trained on them, and other
+wording gives worse output.
 
 | Task | Prompt | Max tokens |
 |---|---|---:|
