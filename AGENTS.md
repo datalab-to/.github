@@ -9,7 +9,7 @@ There is no package and no test suite here; the checks below are the lints.
 | Path | What it is | What a change affects |
 | --- | --- | --- |
 | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | Default community files | Every public repo without its own copy, as soon as the change merges |
-| `.github/workflows/` | Shared workflows (`on: workflow_call`): release, changelog check, labels, issue bots | Only repos that move their pin to the new commit |
+| `.github/workflows/` | Shared workflows (`on: workflow_call`): release, changelog check, labels, issue bots, PR titles | Only repos that move their pin to the new commit |
 | `workflow-templates/` | Starter workflows for other repos (Actions → New workflow). Calls to shared workflows are pinned to this repo. | New adoptions only |
 | `repo-templates/` | Files other repos copy: `AGENTS.md`, `CLAUDE.md`, shared skills, and the model repos' README, `MODEL_CARD.md` and self-hosting doc | Repos that copy them |
 | `.github/dependabot.yml` | Dependabot for this repo, and the reference config other repos copy | This repo |
@@ -33,7 +33,8 @@ There is no package and no test suite here; the checks below are the lints.
 - Don't add `pull_request_target`. Another risky trigger needs an inline
   `# zizmor: ignore[...]` comment that gives the reason, as in `workflow-templates/issues.yml`.
 - Templates write `$default-branch`, not `main`, and each has a `.properties.json` beside it.
-- Change things through pull requests; don't push to `main`.
+- Change things through pull requests; don't push to `main`. Title them as Conventional Commits
+  (`ci: ...`, `docs: ...`); `title.yml` checks them with `pr-title.yml`.
 
 ## Checks
 

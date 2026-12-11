@@ -29,6 +29,8 @@ maintainer starts them. Delete this paragraph if the repo has none.>
 - Follow the repo's `CONTRIBUTING.md`, or the
   [org guide](https://github.com/datalab-to/.github/blob/main/CONTRIBUTING.md) if it has none.
   Write PR descriptions with the headings in the PR template.
+- Title PRs as Conventional Commits, `<type>(<scope>): <description>`; the guide lists the types.
+  PRs are squash-merged, so the title becomes the commit message.
 - Keep each PR to one change. Match the patterns and tests near the code you change, and don't
   reformat unrelated files.
 - Run the smallest relevant checks first, and say in the PR which checks you didn't run and why.
