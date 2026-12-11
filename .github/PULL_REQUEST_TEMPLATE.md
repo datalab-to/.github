@@ -1,4 +1,5 @@
-<!-- Link the issue this fixes, e.g. "Fixes #123". -->
+<!-- Title: a Conventional Commit, e.g. "fix(cli): keep table cells that span two pages".
+     Link the issue this fixes, e.g. "Fixes #123". -->
 
 ## Why
 

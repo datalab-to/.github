@@ -12,6 +12,7 @@ but each repo owns its copy of these templates.
 | [Model card](model-repo/MODEL_CARD.md) | `MODEL_CARD.md` | Model repos. Describes the weights and serves as the source of the Hugging Face card. |
 | [Self-hosting guide](model-repo/docs/self-hosting.md) | `docs/self-hosting.md` | Model repos that support serving outside the package. |
 | [Model card workflow](../workflow-templates/model-card.yml) | `.github/workflows/model-card.yml` | Model repos that publish the card from GitHub to Hugging Face. |
+| [Release notes groups](github/release.yml) | `.github/release.yml` | Repos that publish GitHub releases. Groups the pull request list by the type label from the PR title check. |
 
 ## Adopt the agent files
 

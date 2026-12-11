@@ -1,0 +1,20 @@
+# Checks this repo's own pull request titles with pr-title.yml. It calls the copy in the same
+# commit, so a change to pr-title.yml is checked by itself; other repos pin a commit instead
+# (workflow-templates/pr-title.yml).
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  title:
+    # ./ is GitHub's documented syntax for a reusable workflow in the same repo.
+    uses: ./.github/workflows/pr-title.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+      pull-requests: write

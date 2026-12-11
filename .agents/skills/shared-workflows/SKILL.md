@@ -1,6 +1,6 @@
 ---
 name: shared-workflows
-description: Change a shared workflow in datalab-to/.github (release-plan, release-finish, changelog-check, labels-sync, issue-triage, issue-stale) or a workflow template, test it from a calling repo before merge, and move the template pins after merge. Use for any edit under .github/workflows/ or workflow-templates/.
+description: Change a shared workflow in datalab-to/.github (release-plan, release-finish, changelog-check, labels-sync, issue-triage, issue-stale, pr-title) or a workflow template, test it from a calling repo before merge, and move the template pins after merge. Use for any edit under .github/workflows/ or workflow-templates/.
 ---
 
 # Changing a shared workflow

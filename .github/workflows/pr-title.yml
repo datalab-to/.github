@@ -1,0 +1,209 @@
+# Requires pull request titles to be Conventional Commits, and labels each pull request by its
+# type. Repos squash-merge with the pull request title as the commit subject, so the title is
+# what lands in the default branch's history. Format (https://www.conventionalcommits.org/):
+#
+#   <type>[(<scope>[,<scope>...])][!]: <description>
+#
+# Types: feat fix perf refactor docs test build ci chore revert. `!` marks a breaking change.
+# GitHub's revert button titles a pull request `Revert "<original title>"`; that passes too.
+#
+# On a pull request (opened, edited, reopened, new commits, labels changed):
+#   - fails the check when the title is not a Conventional Commit;
+#   - on a pull request from a branch in the repo, sets the `type: <type>` label (plus
+#     `breaking` for `!`), and keeps one comment that says what's wrong while the title fails.
+#     A fork's pull request can't be labeled or commented on (its token is read-only), so its
+#     check fails with the reason in the log and the job summary.
+# On a push to the default branch: labels the pull request that the pushed commit merged, so a
+# fork's pull request gets its type label too. GitHub's generated release notes (and
+# release-finish.yml) group pull requests by these labels when the repo has a
+# `.github/release.yml`.
+#
+# It reads only the pull request's title, labels and comments, through the API. It checks out
+# nothing, and the title never reaches a shell. It only adds and removes `type: *` and
+# `breaking` labels; labels-sync.yml defines them for every repo, and they are created here
+# too when missing.
+#
+# Call it from a workflow in each repo, pinned to a commit of datalab-to/.github. The check's
+# name is `<caller job> / Conventional PR title`, which is the name a ruleset must require.
+#
+#   on:
+#     pull_request:
+#       types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+#     push:
+#       branches: [main]
+#   permissions: {}
+#   jobs:
+#     title:
+#       uses: datalab-to/.github/.github/workflows/pr-title.yml@<commit on main>
+#       permissions:
+#         contents: read
+#         pull-requests: write
+name: PR title
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  check:
+    name: Conventional PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    # One run per pull request at a time, so two runs never both post a comment. A new run waits
+    # rather than cancel one that may already have posted; each run reads the live title.
+    concurrency:
+      group: pr-title-${{ github.event.pull_request.number || github.sha }}
+      cancel-in-progress: false
+    steps:
+      - env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+          from urllib.parse import quote
+
+          LABEL_PREFIX = "type: "
+          BREAKING_LABEL = "breaking"
+          # type -> (color, description). Keep in step with the labels in labels-sync.yml.
+          TYPES = {
+              "feat": ("0e8a16", "A new feature users can use"),
+              "fix": ("d73a4a", "A bug fix"),
+              "perf": ("fbca04", "Faster or cheaper, with no change in behavior"),
+              "refactor": ("d4c5f9", "A code change with no change in behavior"),
+              "docs": ("0075ca", "Documentation only"),
+              "test": ("bfd4f2", "Tests only"),
+              "build": ("5319e7", "Build system, packaging or dependencies"),
+              "ci": ("1d76db", "CI workflows and scripts"),
+              "chore": ("ededed", "Maintenance that fits no other type"),
+              "revert": ("b60205", "Reverts an earlier change"),
+          }
+          BREAKING = ("b60205", "Users must change their code, config or install")
+
+          TITLE = re.compile(r"^(?P<type>\w+)(?:\((?P<scopes>[^()]*)\))?(?P<breaking>!)?: (?P<subject>\S.*)$")
+          SCOPE = re.compile(r"[a-z0-9][a-z0-9._/-]*")
+          GITHUB_REVERT = re.compile(r'^Revert "(?P<subject>.+)"$')
+          MARKER = "<!-- pr-title-check -->"
+          BOT_LOGIN = "github-actions[bot]"
+
+          repo = os.environ["REPO"]
+
+          def gh(*args, stdin=None):
+              return subprocess.run(["gh", *args], input=stdin, stdout=subprocess.PIPE, text=True, check=True).stdout
+
+          def validate(title):
+              """(type, breaking) and None, or None and the reason the title fails."""
+              title = title.strip()
+              if GITHUB_REVERT.match(title):
+                  return ("revert", False), None
+              m = TITLE.match(title)
+              if not m:
+                  return None, "The title does not have the form `<type>(<scope>): <description>`."
+              if m["type"] not in TYPES:
+                  return None, f"`{m['type']}` is not an allowed type."
+              if m["scopes"] is not None:
+                  for scope in (s.strip() for s in m["scopes"].split(",")):
+                      if not SCOPE.fullmatch(scope):
+                          return None, f"The scope `{scope}` must be lowercase letters, digits, `.`, `_`, `/` or `-`."
+              return (m["type"], bool(m["breaking"])), None
+
+          def wanted(parsed):
+              if parsed is None:
+                  return set()
+              kind, breaking = parsed
+              return {LABEL_PREFIX + kind} | ({BREAKING_LABEL} if breaking else set())
+
+          def sync_labels(number, current, want):
+              have = {l for l in current if l.startswith(LABEL_PREFIX) or l == BREAKING_LABEL}
+              add, remove = want - have, have - want
+              if add:
+                  existing = set(gh("api", "--paginate", f"repos/{repo}/labels", "--jq", ".[].name").splitlines())
+                  for name in sorted(add - existing):
+                      color, desc = BREAKING if name == BREAKING_LABEL else TYPES[name.removeprefix(LABEL_PREFIX)]
+                      gh("api", f"repos/{repo}/labels", "-f", f"name={name}", "-f", f"color={color}", "-f", f"description={desc}")
+                  for name in sorted(add):
+                      gh("api", f"repos/{repo}/issues/{number}/labels", "-f", f"labels[]={name}")
+              for name in sorted(remove):
+                  gh("api", "-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{quote(name, safe='')}")
+              if add or remove:
+                  print(f"Labels added: {sorted(add)}, removed: {sorted(remove)}")
+
+          def error_message(title, reason):
+              types = ", ".join(f"`{t}`" for t in TYPES)
+              return f"""{MARKER}
+          The pull request title is not a Conventional Commit: `{title}`
+
+          {reason}
+
+          Write it as `<type>(<scope>): <description>`. The scope is optional; separate several with commas. Add `!` before the colon for a breaking change.
+
+          Types: {types}.
+
+          Examples:
+
+          - `feat(cli): accept a folder of files`
+          - `fix: keep table cells that span two pages`
+          - `feat(api)!: return pages as a list`
+          """
+
+          def sync_comment(number, error):
+              out = gh("api", "--paginate", f"repos/{repo}/issues/{number}/comments", "--jq",
+                       f'.[] | select(.user.login == "{BOT_LOGIN}" and (.body | startswith("{MARKER}"))) | {{id, body}}')
+              lines = [l for l in out.splitlines() if l]
+              comment = json.loads(lines[0]) if lines else None
+              if error is None:
+                  if comment:
+                      gh("api", "-X", "DELETE", f"repos/{repo}/issues/comments/{comment['id']}")
+              elif comment is None:
+                  gh("api", f"repos/{repo}/issues/{number}/comments", "-F", "body=@-", stdin=error)
+              elif comment["body"].strip() != error.strip():
+                  gh("api", "-X", "PATCH", f"repos/{repo}/issues/comments/{comment['id']}", "-F", "body=@-", stdin=error)
+
+          def check_pull_request():
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+                  number = json.load(f)["pull_request"]["number"]
+              # The live pull request: a rerun of an old event would carry the old title.
+              pr = json.loads(gh("api", f"repos/{repo}/pulls/{number}"))
+              title = pr["title"]
+              parsed, reason = validate(title)
+              error = None if reason is None else error_message(title, reason)
+              if pr["head"]["repo"] and pr["head"]["repo"]["full_name"] == repo:
+                  try:
+                      sync_labels(number, [l["name"] for l in pr["labels"]], wanted(parsed))
+                      sync_comment(number, error)
+                  except subprocess.CalledProcessError as e:
+                      print(f"::warning::Could not update the pull request: {' '.join(e.cmd[:3])} failed ({e.returncode}).")
+              if error is None:
+                  print(f"The title passes: type {parsed[0]}, breaking {parsed[1]}.")
+                  return 0
+              print(f"::error title=PR title::{reason}")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                  f.write(error.removeprefix(MARKER).lstrip())
+              return 1
+
+          def label_merged():
+              sha = os.environ["SHA"]
+              prs = json.loads(gh("api", f"repos/{repo}/commits/{sha}/pulls"))
+              merged = [p for p in prs if p.get("merged_at") and p.get("merge_commit_sha") == sha]
+              if not merged:
+                  print("No pull request merged this commit.")
+              for pr in merged:
+                  parsed, reason = validate(pr["title"])
+                  if reason:
+                      print(f"::warning::#{pr['number']} was merged with a title that is not a Conventional Commit: {reason}")
+                  sync_labels(pr["number"], [l["name"] for l in pr["labels"]], wanted(parsed))
+              return 0
+
+          event = os.environ["EVENT"]
+          if event == "pull_request":
+              sys.exit(check_pull_request())
+          if event == "push":
+              sys.exit(label_merged())
+          sys.exit(f"::error::pr-title.yml handles pull_request and push events, not {event}.")
+          PY

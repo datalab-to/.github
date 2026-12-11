@@ -32,6 +32,12 @@ also add `--label bug` or `--label enhancement`, which the forms would apply.
 2. Keep each PR to one change. Follow the repository's README for setup, tests and linting.
 3. Add or update tests where practical, and describe how you tested in the PR.
 4. Don't bump the version unless a maintainer asks; maintainers usually do that when they release.
+5. Title the PR as a [Conventional Commit](https://www.conventionalcommits.org/):
+   `<type>(<scope>): <description>`, such as `fix(cli): keep table cells that span two pages`.
+   Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert`. The
+   scope is optional; add `!` before the colon for a breaking change (`feat(api)!: ...`). PRs are
+   squash-merged with the title as the commit message, and a check fails any other title. A
+   maintainer can fix the title for you.
 
 Some tests need a GPU and run on our own runners, so they don't run automatically on pull requests
 from forks. Maintainers run them before merging.
