@@ -104,7 +104,9 @@ Something else? Ask in the [Slack community](https://www.datalab.to/community?ut
 
 ## Commercial usage
 
-<!-- Keep these license terms in step with the License section of the MODEL_CARD.md template. -->
+<!-- Keep these license terms in step with the License section of the MODEL_CARD.md template.
+     Check the funding and revenue threshold against this repo's MODEL_LICENSE: it isn't
+     $5M for every model (chandra's is $2M). -->
 
 The code is Apache 2.0. The model weights use a modified OpenRAIL-M license: free for research,
 personal use, and startups under $5M in funding or revenue, and not for use that competes with the
