@@ -1,0 +1,3 @@
+# Runner labels of our self-hosted runners, so actionlint accepts them.
+self-hosted-runner:
+  labels: [t4_gpu]
