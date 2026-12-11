@@ -1,0 +1,5 @@
+{
+  "name": "PR title",
+  "description": "Requires Conventional Commit pull request titles and labels each pull request by its type.",
+  "iconName": "octicon git-pull-request"
+}
