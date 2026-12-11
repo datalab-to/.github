@@ -114,7 +114,9 @@ show that differs from this table, and why.> Full results, throughput and how to
 
 ## License
 
-<!-- Keep these license terms in step with the Commercial usage section of the README template. -->
+<!-- Keep these license terms in step with the Commercial usage section of the README template.
+     Check the funding and revenue threshold against this repo's MODEL_LICENSE: it isn't
+     $5M for every model (chandra's is $2M). -->
 
 The model weights use a modified OpenRAIL-M license ([LICENSE](LICENSE)): free for research,
 personal use, and startups under $5M in funding or revenue, and not for use that competes with the
