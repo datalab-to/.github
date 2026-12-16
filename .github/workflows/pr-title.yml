@@ -15,8 +15,9 @@
 #     check fails with the reason in the log and the job summary.
 #   - skips a pull request that is already closed when the event fires: labeling a closed pull
 #     request fires `labeled`, and a check on a pull request that can't merge is only noise.
-#     Triage that closes a pull request should close it first and label it after, so the
-#     `labeled` events arrive closed and are skipped.
+#     Triage should not label a pull request it closes without merging: type labels only group
+#     merged pull requests in release notes, and on a fork's pull request the run can fail or
+#     wait for approval before this check is reached.
 # On a push to the default branch: labels the pull request that the pushed commit merged, so a
 # fork's pull request gets its type label too. GitHub's generated release notes (and
 # release-finish.yml) group pull requests by these labels when the repo has a
