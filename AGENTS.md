@@ -34,7 +34,8 @@ There is no package and no test suite here; the checks below are the lints.
   `# zizmor: ignore[...]` comment that gives the reason, as in `workflow-templates/issues.yml`.
 - Templates write `$default-branch`, not `main`, and each has a `.properties.json` beside it.
 - Change things through pull requests; don't push to `main`. Title them as Conventional Commits
-  (`ci: ...`, `docs: ...`); `title.yml` checks them with `pr-title.yml`.
+  with a scope naming what you changed (`ci(pr-title): ...`, `docs(templates): ...`); leave it
+  out only when no single part fits. `title.yml` checks them with `pr-title.yml`.
 
 ## Checks
 
