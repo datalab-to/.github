@@ -69,6 +69,7 @@ class TriageTest(unittest.TestCase):
         for output in (
             "```text\n### Model: surya\nresult\n```",
             "```text\n### Anything else?\n```",
+            "```text\n### Anything else?\n```python\nresult\n```",
             "```text\n    ```\n### Model: surya\nresult\n```",
             "```text\n### Command or code\n```shell\nexample\n```",
             "~~~text\r\n### Model: surya\r\nresult\r\n~~~~",
@@ -89,12 +90,26 @@ class TriageTest(unittest.TestCase):
         )
         self.assertEqual(triage("```text\nresult\n```", report=report), [])
 
-        fenced_sample = report.replace("\nsample.png\n", "\n```json\n[1,2]\n```\n")
-        self.assertEqual(triage("```text\nresult\n```", report=fenced_sample), [])
+        for tag in ("json", ""):
+            with self.subTest(tag=tag):
+                fenced_sample = report.replace(
+                    "\nsample.png\n", f"\n```{tag}\n[1,2]\n```\n"
+                )
+                self.assertEqual(
+                    triage("```text\nresult\n```", report=fenced_sample), []
+                )
 
     def test_unclosed_output_before_fenced_notes(self):
-        report = REPORT.replace("_No response_", "```python\nexample\n```")
-        self.assertEqual(triage("```text\nn/a", before="none", report=report), [])
+        for notes in (
+            "```python\nexample\n```",
+            "Example:\n\n```python\nexample\n```",
+            "  ```python\n  example\n  ```",
+        ):
+            with self.subTest(notes=notes):
+                report = REPORT.replace("_No response_", notes)
+                self.assertEqual(
+                    triage("```text\nn/a", before="none", report=report), []
+                )
 
     def test_fenced_field_name_is_data(self):
         report = REPORT.replace("surya_ocr sample.png", "### Sample input\nexample")
