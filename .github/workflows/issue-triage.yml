@@ -86,14 +86,81 @@ jobs:
               sys.exit(0)
           current = {l["name"] for l in issue["labels"]}
 
+          def fenced_headings(lines):
+              """Only protect headings in complete blocks. A broken fence must not hide later fields."""
+              # Only recover at a later form field. Earlier labels can be part of
+              # copied output, e.g. a transcript starting with "### Command or code".
+              order = [KIND, "What happened?", "Package and version", BACKEND,
+                       "Backend version", "Hardware and OS", *NEEDED, "Anything else?"]
+              # Never recover at a copied label when its real section still follows.
+              last = {line[4:].strip(): i for i, line in enumerate(lines) if line.startswith("### ")}
+              field = -1
+              protected = set()
+              pending = []
+              fence = None
+              previous = ""
+              for i, line in enumerate(lines):
+                  if not line.strip():
+                      continue
+                  prior, previous = previous, line.strip()
+                  if line.startswith("### "):
+                      label = line[4:].strip()
+                      position = order.index(label) if label in order else -1
+                      if fence:
+                          pending.append(i)
+                          if position > field and last[label] == i:
+                              next_field = position
+                      elif position >= 0:
+                          field = position
+                      continue
+
+                  opening = re.fullmatch(r"( {0,3}(?:[-+*]|\d+[.)])[ \t]+)? {0,3}(`{3,}|~{3,})(.*)", line)
+                  if opening and opening[2][0] == "`" and "`" in opening[3]:
+                      opening = None
+                  if fence:
+                      # An unclosed block can borrow a later answer's closing fence.
+                      # A new tagged block in that answer signals the missing closer.
+                      # A double-wrapped command also leaves a stray bare marker just
+                      # before Sample input, which can itself start with a bare fence.
+                      if next_field is not None and opening and opening[2].startswith(fence) and (
+                          opening[3].strip() or stray_command
+                      ):
+                          pending = []
+                          field = next_field
+                      else:
+                          closing = re.fullmatch(r"( *)(`{3,}|~{3,})[ \t]*", line)
+                          if closing and len(closing[1]) <= indent + 3 and closing[2].startswith(fence):
+                              protected.update(pending)
+                              pending = []
+                              fence = None
+                          continue
+
+                  if opening:
+                      indent = len(opening[1] or "")
+                      fence = opening[2]
+                      next_field = None
+                      stray_command = (field == order.index("Command or code") and not opening[3].strip()
+                                       and prior == fence)
+              return protected
+
           def form(body):
-              """The form's answers by field label. GitHub writes each as `### <label>` then the answer."""
-              parts = re.split(r"^### (.+?)[ \t]*$", body or "", flags=re.M)
+              """GitHub writes each form field as `### <label>` then the answer."""
+              lines = (body or "").splitlines()
+              protected = fenced_headings(lines)
+              fields = {}
+              label = None
+              for i, line in enumerate(lines):
+                  if line.startswith("### ") and i not in protected:
+                      label = line[4:].strip()
+                      fields[label] = []
+                  elif label is not None and not re.match(r"\s*(```|~~~)", line):
+                      # Ignore even nested wrappers when checking for placeholder answers.
+                      fields[label].append(line)
+
               answers = {}
-              for label, text in zip(parts[1::2], parts[2::2]):
-                  lines = [l for l in text.strip().splitlines() if not re.match(r"\s*(```|~~~)", l)]
+              for label, lines in fields.items():
                   answer = "\n".join(lines).strip()
-                  answers[label.strip()] = "" if answer == "_No response_" else answer
+                  answers[label] = "" if answer == "_No response_" else answer
               return answers
 
           def missing(answers):

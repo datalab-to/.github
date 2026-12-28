@@ -2,7 +2,7 @@
 
 Org-wide defaults and shared automation for Datalab's public repositories (marker, surya,
 chandra, lift, indra, pdftext and the others under [datalab-to](https://github.com/datalab-to)).
-There is no package and no test suite here; the checks below are the lints.
+The issue triage tests run the embedded Python with a mocked GitHub API.
 
 ## What lives here
 
@@ -42,6 +42,7 @@ There is no package and no test suite here; the checks below are the lints.
 Run these before opening a PR:
 
 ```bash
+python3 -B -m unittest discover -s tests
 actionlint .github/workflows/*.yml workflow-templates/*.yml
 uvx zizmor .github/workflows/*.yml workflow-templates/*.yml
 uvx check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
