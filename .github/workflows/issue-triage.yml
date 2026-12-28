@@ -88,34 +88,48 @@ jobs:
 
           def fenced_headings(lines):
               """Only protect headings in complete blocks. A broken fence must not hide later fields."""
-              wrappers = {"### Command or code": "```shell", "### Raw output": "```text"}
+              # Only recover at a later form field. Earlier labels can be part of
+              # copied output, e.g. a transcript starting with "### Command or code".
+              order = [KIND, "What happened?", "Package and version", BACKEND,
+                       "Backend version", "Hardware and OS", *NEEDED, "Anything else?"]
+              field = -1
               protected = set()
-              expected = None
               pending = []
               fence = None
+              next_field = None
               for i, line in enumerate(lines):
+                  if not line.strip():
+                      continue
+                  if line.startswith("### "):
+                      label = line[4:].strip()
+                      position = order.index(label) if label in order else -1
+                      if fence:
+                          pending.append(i)
+                          next_field = position if position > field else None
+                      elif position >= 0:
+                          field = position
+                      continue
+
+                  # A new fenced answer can supply the missing closer of a previous
+                  # answer. Restart only at a later heading immediately followed by
+                  # a compatible fence. Shorter nested markers remain ordinary text.
+                  if next_field is not None and line.startswith(fence) and line.strip(fence[0] + " \t"):
+                      pending = []
+                      field = next_field
+                      fence = None
+                  next_field = None
                   if fence:
-                      closing = re.fullmatch(r"[ \t]*(`{3,}|~{3,})[ \t]*", line)
-                      if closing and closing[1].startswith(fence):
+                      closing = re.fullmatch(r"( *)(`{3,}|~{3,})[ \t]*", line)
+                      if closing and len(closing[1]) <= indent + 3 and closing[2].startswith(fence):
                           protected.update(pending)
                           pending = []
                           fence = None
-                          continue
-                      if not line.strip():
-                          continue
-                      # An unclosed block can borrow the closing fence of the next
-                      # GitHub-rendered answer. Restart at its heading and wrapper.
-                      if fence == "```" and line.strip() == expected:
-                          pending = []
-                      if line.startswith("### "):
-                          pending.append(i)
-                      expected = wrappers.get(line.rstrip())
                       continue
 
-                  opening = re.fullmatch(r" {0,3}(?:(?:[-+*]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)", line)
-                  if opening and not (opening[1][0] == "`" and "`" in opening[2]):
-                      fence = opening[1]
-                      expected = None
+                  opening = re.fullmatch(r"( {0,3}(?:[-+*]|\d+[.)])[ \t]+)? {0,3}(`{3,}|~{3,})(.*)", line)
+                  if opening and not (opening[2][0] == "`" and "`" in opening[3]):
+                      indent = len(opening[1] or "")
+                      fence = opening[2]
               return protected
 
           def form(body):

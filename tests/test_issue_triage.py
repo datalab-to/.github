@@ -68,6 +68,9 @@ class TriageTest(unittest.TestCase):
         # surya#602 starts its fenced output with a Markdown heading.
         for output in (
             "```text\n### Model: surya\nresult\n```",
+            "```text\n### Anything else?\n```",
+            "```text\n    ```\n### Model: surya\nresult\n```",
+            "```text\n### Command or code\n```shell\nexample\n```",
             "~~~text\r\n### Model: surya\r\nresult\r\n~~~~",
             "````text\n```\n### Sample input\nnone\n````",
         ):
@@ -85,6 +88,13 @@ class TriageTest(unittest.TestCase):
             "surya_ocr sample.png", "```bash\nsurya_ocr sample.png\n```"
         )
         self.assertEqual(triage("```text\nresult\n```", report=report), [])
+
+        fenced_sample = report.replace("\nsample.png\n", "\n```json\n[1,2]\n```\n")
+        self.assertEqual(triage("```text\nresult\n```", report=fenced_sample), [])
+
+    def test_unclosed_output_before_fenced_notes(self):
+        report = REPORT.replace("_No response_", "```python\nexample\n```")
+        self.assertEqual(triage("```text\nn/a", before="none", report=report), [])
 
     def test_fenced_field_name_is_data(self):
         report = REPORT.replace("surya_ocr sample.png", "### Sample input\nexample")
