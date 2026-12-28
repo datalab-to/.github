@@ -86,26 +86,50 @@ jobs:
               sys.exit(0)
           current = {l["name"] for l in issue["labels"]}
 
-          def form(body):
-              """The form's answers by field label. GitHub writes each as `### <label>` then the answer."""
-              fields = {}
-              label = fence = None
-              for line in (body or "").splitlines():
-                  # GitHub wraps code and raw output in fences. Headings inside are data.
+          def fenced_headings(lines):
+              """Only protect headings in complete blocks. A broken fence must not hide later fields."""
+              wrappers = {"### Command or code": "```shell", "### Raw output": "```text"}
+              protected = set()
+              expected = None
+              pending = []
+              fence = None
+              for i, line in enumerate(lines):
                   if fence:
-                      # Closing fences use the same character at least as many times.
-                      closing = re.fullmatch(r" {0,3}(`{3,}|~{3,})[ \t]*", line)
+                      closing = re.fullmatch(r"[ \t]*(`{3,}|~{3,})[ \t]*", line)
                       if closing and closing[1].startswith(fence):
+                          protected.update(pending)
+                          pending = []
                           fence = None
                           continue
-                  elif opening := re.fullmatch(r" {0,3}(`{3,})[^`]*| {0,3}(~{3,}).*", line):
-                      fence = opening[1] or opening[2]
+                      if not line.strip():
+                          continue
+                      # An unclosed block can borrow the closing fence of the next
+                      # GitHub-rendered answer. Restart at its heading and wrapper.
+                      if fence == "```" and line.strip() == expected:
+                          pending = []
+                      if line.startswith("### "):
+                          pending.append(i)
+                      expected = wrappers.get(line.rstrip())
                       continue
-                  elif line.startswith("### "):
+
+                  opening = re.fullmatch(r" {0,3}(?:(?:[-+*]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)", line)
+                  if opening and not (opening[1][0] == "`" and "`" in opening[2]):
+                      fence = opening[1]
+                      expected = None
+              return protected
+
+          def form(body):
+              """GitHub writes each form field as `### <label>` then the answer."""
+              lines = (body or "").splitlines()
+              protected = fenced_headings(lines)
+              fields = {}
+              label = None
+              for i, line in enumerate(lines):
+                  if line.startswith("### ") and i not in protected:
                       label = line[4:].strip()
                       fields[label] = []
-                      continue
-                  if label is not None:
+                  elif label is not None and not re.match(r"\s*(```|~~~)", line):
+                      # Ignore even nested wrappers when checking for placeholder answers.
                       fields[label].append(line)
 
               answers = {}

@@ -26,18 +26,18 @@ _No response_
 """
 
 
-def triage(output, before=None):
+def triage(output, before=None, report=REPORT):
     issue = {
         "number": 1,
         "state": "open",
         "user": {"login": "reporter", "type": "User"},
-        "body": REPORT.format(output),
+        "body": report.format(output),
         "labels": [],
     }
     event = {"action": "opened", "issue": issue}
     if before is not None:
         issue["labels"] = [{"name": "needs-info"}]
-        event.update(action="edited", changes={"body": {"from": REPORT.format(before)}})
+        event.update(action="edited", changes={"body": {"from": report.format(before)}})
     writes = []
 
     def github(args, **kwargs):
@@ -74,9 +74,34 @@ class TriageTest(unittest.TestCase):
             with self.subTest(output=output):
                 self.assertEqual(triage(output), [])
 
+    def test_later_fields_survive_markdown_in_earlier_answers(self):
+        for description in ("```python\nexample", "- ```python\n  example\n  ```"):
+            report = REPORT.replace(
+                "### Command", f"### What happened?\n{description}\n### Command"
+            )
+            with self.subTest(description=description):
+                self.assertEqual(triage("```text\nresult\n```", report=report), [])
+        report = REPORT.replace(
+            "surya_ocr sample.png", "```bash\nsurya_ocr sample.png\n```"
+        )
+        self.assertEqual(triage("```text\nresult\n```", report=report), [])
+
+    def test_fenced_field_name_is_data(self):
+        report = REPORT.replace("surya_ocr sample.png", "### Sample input\nexample")
+        self.assertEqual(triage("result", report=report), [])
+
     def test_missing_output_still_prompts(self):
-        for output in ("", "```text\n```", "~~~\nn/a\n~~~", "_No response_"):
+        for output in (
+            "",
+            "```text\n```",
+            "~~~\nn/a\n~~~",
+            "_No response_",
+            "```text\nn/a",
+            "````text\n```text\nn/a\n```\n````",
+            "```text\n```text\nn/a\n```\n```",
+        ):
             with self.subTest(output=output):
+                self.assertEqual(triage(output, before="none"), [])
                 labels, comment = triage(output)
                 self.assertIn("labels[]=needs-info", labels)
                 self.assertIn("**Raw output**", comment[-1])
