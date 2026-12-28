@@ -88,12 +88,30 @@ jobs:
 
           def form(body):
               """The form's answers by field label. GitHub writes each as `### <label>` then the answer."""
-              parts = re.split(r"^### (.+?)[ \t]*$", body or "", flags=re.M)
+              fields = {}
+              label = fence = None
+              for line in (body or "").splitlines():
+                  # GitHub wraps code and raw output in fences. Headings inside are data.
+                  if fence:
+                      # Closing fences use the same character at least as many times.
+                      closing = re.fullmatch(r" {0,3}(`{3,}|~{3,})[ \t]*", line)
+                      if closing and closing[1].startswith(fence):
+                          fence = None
+                          continue
+                  elif opening := re.fullmatch(r" {0,3}(`{3,})[^`]*| {0,3}(~{3,}).*", line):
+                      fence = opening[1] or opening[2]
+                      continue
+                  elif line.startswith("### "):
+                      label = line[4:].strip()
+                      fields[label] = []
+                      continue
+                  if label is not None:
+                      fields[label].append(line)
+
               answers = {}
-              for label, text in zip(parts[1::2], parts[2::2]):
-                  lines = [l for l in text.strip().splitlines() if not re.match(r"\s*(```|~~~)", l)]
+              for label, lines in fields.items():
                   answer = "\n".join(lines).strip()
-                  answers[label.strip()] = "" if answer == "_No response_" else answer
+                  answers[label] = "" if answer == "_No response_" else answer
               return answers
 
           def missing(answers):
